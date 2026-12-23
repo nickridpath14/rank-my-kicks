@@ -280,7 +280,7 @@ def render_footer_and_modals(asset_prefix: str = "") -> str:
     return f"""
     <!-- Footer -->
     <footer class="bg-slate-900 border-t border-slate-800 text-slate-500 py-8 text-center text-sm mt-12">
-        <p class="font-medium">Powered by Github.</p>
+        <p class="font-medium">Powered by Github and Caffeine.</p>
     </footer>
 
     <!-- About Modal -->
@@ -407,7 +407,7 @@ def build_index_page(posts: list) -> str:
                  data-search="{search_blob}" data-tier="{post['tier']}" data-post-type="{post['post_type']}">
             <a href="posts/{post['slug']}.html" class="block relative overflow-hidden bg-slate-800">
                 <img src="{img_src}" alt="{html.escape(post['post_title'])}" onerror="this.src='{fallback_img}'"
-                     class="w-full h-48 object-cover group-hover:scale-105 transition duration-300">
+                     class="w-full h-48 object-fill group-hover:scale-105 transition duration-300">
                 <div class="absolute top-3 left-3 flex items-center gap-2">
                     {tier_badge_html}
                     <span class="px-2.5 py-1 rounded-md text-xs font-semibold shadow backdrop-blur {type_info['badge_class']}">
@@ -595,7 +595,7 @@ def build_post_page(post: dict) -> str:
     hero_src = html.escape(resolve_image_src(post["image"], "../"))
     hero_img_html = f"""
         <div class="mb-8 rounded-xl overflow-hidden border border-slate-800 bg-slate-900">
-            <img src="{hero_src}" alt="{html.escape(post['post_title'])}" onerror="this.src='{fallback_img}'" class="w-full max-h-[420px] object-cover">
+            <img src="{hero_src}" alt="{html.escape(post['post_title'])}" onerror="this.src='{fallback_img}'" class="w-full h-[420px] object-fill">
         </div>"""
 
     tier_badge_html = (
