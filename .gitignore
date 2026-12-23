@@ -1,0 +1,17 @@
+Generated static site output
+
+dist/
+
+Python virtual environments and cache
+
+pycache/
+*.py[cod]
+.venv/
+venv/
+
+macOS, Windows, and editor metadata
+
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
