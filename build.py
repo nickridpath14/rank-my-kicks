@@ -22,9 +22,17 @@ DEFAULT_SHOE_IMAGE = "images/placeholder-shoe.svg"
 CUSTOM_DOMAIN = "rankmykicks.com"
 SITE_URL = f"https://{CUSTOM_DOMAIN}"
 
+SUPPORTED_IMAGE_EXTS = (".avif", ".webp", ".jpg", ".jpeg", ".png", ".svg")
+
 POST_TYPES = {
-    "review": {"label": "Shoe Review", "badge_class": "bg-emerald-950/90 text-emerald-300 border border-emerald-700/60"},
-    "blog": {"label": "Blog Post", "badge_class": "bg-sky-950/90 text-sky-300 border border-sky-700/60"},
+    "review": {
+        "label": "Shoe Review",
+        "badge_class": "bg-emerald-950/90 text-emerald-300 border border-emerald-700/60",
+    },
+    "blog": {
+        "label": "Blog Post",
+        "badge_class": "bg-sky-950/90 text-sky-300 border border-sky-700/60",
+    },
 }
 
 # Classic S-F Tier color definitions
@@ -48,63 +56,66 @@ DEFAULT_TIER = {
 # HELPER FUNCTIONS
 # ==============================================================================
 def slugify(text: str) -> str:
-    """Convert any shoe name or filename into a clean URL-safe slug."""
+    """Convert any post title or filename into a clean URL-safe slug."""
     text = text.lower().strip()
     text = re.sub(r"[^\w\s-]", "", text)
     text = re.sub(r"[\s_-]+", "-", text)
     return text.strip("-")
 
 
+def find_local_image_path(image_path: str) -> str:
+    """Locate a local image in images/, checking .avif/.webp/etc. fallbacks if needed."""
+    clean_path = image_path.lstrip("./")
+    candidate = Path(clean_path)
+
+    if candidate.exists():
+        return candidate.as_posix()
+
+    # Check alternative extensions (prioritizing AVIF and WebP)
+    for ext in SUPPORTED_IMAGE_EXTS:
+        alt = candidate.with_suffix(ext)
+        if alt.exists():
+            return alt.as_posix()
+
+    # Case-insensitive filename match inside images/
+    if IMAGES_DIR.exists():
+        target_stem = candidate.stem.lower()
+        for file_path in IMAGES_DIR.iterdir():
+            if file_path.is_file() and file_path.stem.lower() == target_stem:
+                return file_path.as_posix()
+
+    return DEFAULT_SHOE_IMAGE
+
+
 def resolve_image_src(image_path: str, prefix: str = "") -> str:
-    """Resolve an image path for HTML <img> tags relative to the current page."""
+    """Resolve an image path for HTML <img> tags."""
     if not image_path:
-        return ""
+        image_path = DEFAULT_SHOE_IMAGE
     if image_path.startswith(("http://", "https://", "/")):
         return image_path
-    clean_path = image_path.lstrip("./")
 
-    # Fall back to matching formats (including .avif/.webp) or placeholder if missing
-    candidate = Path(clean_path)
-    if not candidate.exists():
-        matched = None
-        for ext in (".avif", ".webp", ".jpg", ".jpeg", ".png"):
-            alt = candidate.with_suffix(ext)
-            if alt.exists():
-                matched = alt
-                break
-        clean_path = matched.as_posix() if matched else DEFAULT_SHOE_IMAGE
-
-    # Root-relative paths work reliably on custom domains and nested /posts/ pages
+    resolved = find_local_image_path(image_path)
     if CUSTOM_DOMAIN:
-        return f"/{clean_path}"
-    return f"{prefix}{clean_path}"
+        return f"/{resolved}"
+    return f"{prefix}{resolved}"
 
 
 def resolve_og_image(image_path: str) -> str:
-    """Resolve an image path into a full https://rankmykicks.com/... URL for link previews."""
+    """Resolve an image path into a full https://rankmykicks.com/... URL for previews."""
     target = image_path if image_path else DEFAULT_SHOE_IMAGE
     if target.startswith(("http://", "https://")):
         return target
-    clean_target = target.lstrip("./")
-    candidate = Path(clean_target)
-    if not candidate.exists():
-        matched = None
-        for ext in (".avif", ".webp", ".jpg", ".jpeg", ".png"):
-            alt = candidate.with_suffix(ext)
-            if alt.exists():
-                matched = alt
-                break
-        clean_target = matched.as_posix() if matched else DEFAULT_SHOE_IMAGE
-    return f"{SITE_URL.rstrip('/')}/{clean_target}"
+
+    resolved = find_local_image_path(target.lstrip("/"))
+    return f"{SITE_URL.rstrip('/')}/{resolved}"
 
 
 def parse_markdown_file(filepath: Path) -> dict:
-    """Read a Markdown post file, extract YAML frontmatter, and render HTML content."""
+    """Read a Markdown post file, parse YAML frontmatter, and render HTML content."""
     raw_content = filepath.read_text(encoding="utf-8")
     frontmatter = {}
     markdown_body = raw_content
 
-    # Split YAML frontmatter delimited by ---
     if raw_content.startswith("---"):
         parts = raw_content.split("---", 2)
         if len(parts) >= 3:
@@ -115,28 +126,26 @@ def parse_markdown_file(filepath: Path) -> dict:
                 frontmatter = {}
             markdown_body = parts[2].strip()
 
-    # Convert Markdown body into HTML
     md_converter = markdown.Markdown(
         extensions=["extra", "fenced_code", "tables", "nl2br"]
     )
     body_html = md_converter.convert(markdown_body)
 
-    # Extract and sanitize fields
     post_title = str(
         frontmatter.get("post_title")
         or frontmatter.get("shoe_name")
         or filepath.stem.replace("-", " ").title()
-    )
+    ).strip()
+
     post_subtitle = str(
         frontmatter.get("post_subtitle")
         or frontmatter.get("review_title")
-        or f"{post_title} Review"
-    )
+        or ""
+    ).strip()
 
     tier_raw = str(frontmatter.get("tier") or "C").upper().strip()
     tier = tier_raw[0] if tier_raw and tier_raw[0] in TIERS else "C"
 
-    # Normalize date string and human-friendly display date
     raw_date = frontmatter.get("date") or datetime.now().strftime("%Y-%m-%d")
     if hasattr(raw_date, "strftime"):
         date_str = raw_date.strftime("%Y-%m-%d")
@@ -148,26 +157,26 @@ def parse_markdown_file(filepath: Path) -> dict:
         except ValueError:
             display_date = date_str
 
-    # Auto-generate plain-text excerpt if none was provided
     excerpt = str(frontmatter.get("excerpt") or "").strip()
     if not excerpt:
         plain_text = re.sub(r"<[^>]+>", "", body_html)
         plain_text = re.sub(r"\s+", " ", plain_text).strip()
         excerpt = (plain_text[:155] + "...") if len(plain_text) > 155 else plain_text
 
-    post_type_raw = str(frontmatter.get("post_type") or frontmatter.get("category_tag") or "").lower().strip()
+    post_type_raw = str(
+        frontmatter.get("post_type") or frontmatter.get("category_tag") or ""
+    ).lower().strip()
+
     if post_type_raw in ("blog", "blog post", "post", "article", "general"):
         post_type = "blog"
     elif post_type_raw in ("review", "shoe review", "running shoe review", "shoe"):
         post_type = "review"
     else:
-        # Default to shoe review when post_title/shoe_name or tier is explicitly set
-        has_shoe_meta = bool(frontmatter.get("post_title") or frontmatter.get("shoe_name") or frontmatter.get("tier"))
-        post_type = "review" if has_shoe_meta else "blog"
+        has_review_meta = bool(frontmatter.get("tier"))
+        post_type = "review" if has_review_meta else "blog"
 
-    image_val = str(frontmatter.get("image") or "").strip()
-    if not image_val:
-        image_val = DEFAULT_SHOE_IMAGE
+    image_val = str(frontmatter.get("image") or "").strip() or DEFAULT_SHOE_IMAGE
+    buy_link = str(frontmatter.get("buy_link") or "").strip()
 
     return {
         "slug": slugify(str(frontmatter.get("slug") or filepath.stem)),
@@ -178,7 +187,7 @@ def parse_markdown_file(filepath: Path) -> dict:
         "date": date_str,
         "display_date": display_date,
         "image": image_val,
-        "buy_link": str(frontmatter.get("buy_link") or "").strip(),
+        "buy_link": buy_link,
         "excerpt": excerpt,
         "body_html": body_html,
     }
@@ -383,7 +392,7 @@ def render_footer_and_modals(asset_prefix: str = "") -> str:
 # PAGE BUILDERS
 # ==============================================================================
 def build_index_page(posts: list) -> str:
-    """Generate the main blog index page with search bar, post-type tags, and S-F tier filter pills."""
+    """Generate the main blog index page with search, post-type tags, and S-F tier filters."""
     fallback_img = html.escape(resolve_image_src(DEFAULT_SHOE_IMAGE, ""))
     cards_html = []
 
@@ -399,6 +408,12 @@ def build_index_page(posts: list) -> str:
         tier_badge_html = (
             f'<span class="px-2.5 py-1 rounded-md text-xs font-extrabold tracking-wide shadow {tier_info["badge_class"]}">{tier_info["label"]}</span>'
             if post["post_type"] == "review"
+            else ""
+        )
+
+        subtitle_html = (
+            f'<p class="text-sm font-medium text-slate-300 mt-0.5">{html.escape(post["post_subtitle"])}</p>'
+            if post["post_subtitle"]
             else ""
         )
 
@@ -424,7 +439,7 @@ def build_index_page(posts: list) -> str:
                     <h2 class="text-xl font-bold text-white group-hover:text-emerald-400 transition leading-snug">
                         {html.escape(post['post_title'])}
                     </h2>
-                    <p class="text-sm font-medium text-slate-300 mt-0.5">{html.escape(post['post_subtitle'])}</p>
+                    {subtitle_html}
                 </a>
                 <p class="text-sm text-slate-400 mt-3 line-clamp-3 flex-grow">
                     {html.escape(post['excerpt'])}
@@ -477,7 +492,7 @@ def build_index_page(posts: list) -> str:
                     type="text"
                     id="searchInput"
                     class="block w-full pl-11 pr-4 py-3 border border-slate-700 rounded-full bg-slate-800 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition text-sm"
-                    placeholder="Search by shoe, brand, or topic..."
+                    placeholder="Search by shoe, title, or topic..."
                 >
             </div>
 
@@ -566,9 +581,9 @@ def build_index_page(posts: list) -> str:
                 activeTier = btn.dataset.filter;
                 tierFilterBtns.forEach(b => {{
                     b.classList.remove('bg-slate-700', 'text-white', 'border-slate-600');
-                    b.classList.add('bg-slate-800', 'text-slate-300', 'border-slate-700');
+                    b.classList.add('bg-slate-800', 'text-slate-300', 'border', 'border-slate-700');
                 }});
-                btn.classList.remove('bg-slate-800', 'text-slate-300', 'border-slate-700');
+                btn.classList.remove('bg-slate-800', 'text-slate-300', 'border', 'border-slate-700');
                 btn.classList.add('bg-slate-700', 'text-white', 'border-slate-600');
                 applyFilters();
             }});
@@ -579,14 +594,20 @@ def build_index_page(posts: list) -> str:
 
 
 def build_post_page(post: dict) -> str:
-    """Generate a dedicated static HTML page for an individual running shoe review or blog post."""
+    """Generate a dedicated static HTML page for an individual review or blog post."""
     tier_info = TIERS.get(post["tier"], DEFAULT_TIER)
     type_info = POST_TYPES.get(post["post_type"], POST_TYPES["review"])
     post_url = f"{SITE_URL.rstrip('/')}/posts/{post['slug']}.html"
     fallback_img = html.escape(resolve_image_src(DEFAULT_SHOE_IMAGE, "../"))
 
+    page_title = (
+        f"{post['post_title']}: {post['post_subtitle']} | {SITE_NAME}"
+        if post["post_subtitle"]
+        else f"{post['post_title']} | {SITE_NAME}"
+    )
+
     head_html = render_shared_head(
-        title=f"{post['post_title']}: {post['post_subtitle']} | {SITE_NAME}",
+        title=page_title,
         description=post["excerpt"],
         og_image=post["image"],
         og_url=post_url,
@@ -601,6 +622,12 @@ def build_post_page(post: dict) -> str:
     tier_badge_html = (
         f'<span class="px-2.5 py-1 rounded-md text-xs font-extrabold tracking-wide {tier_info["badge_class"]}">{tier_info["label"]} — {tier_info["desc"]}</span>'
         if post["post_type"] == "review"
+        else ""
+    )
+
+    subtitle_html = (
+        f'<p class="text-xl text-slate-400 mt-2 font-medium">{html.escape(post["post_subtitle"])}</p>'
+        if post["post_subtitle"]
         else ""
     )
 
@@ -644,7 +671,7 @@ def build_post_page(post: dict) -> str:
             <h1 class="text-3xl md:text-5xl font-extrabold text-white tracking-tight leading-tight">
                 {html.escape(post['post_title'])}
             </h1>
-            <p class="text-xl text-slate-400 mt-2 font-medium">{html.escape(post['post_subtitle'])}</p>
+            {subtitle_html}
         </header>
 
         {hero_img_html}
@@ -683,7 +710,7 @@ def build():
         for md_path in sorted(POSTS_DIR.glob("*.md")):
             posts.append(parse_markdown_file(md_path))
 
-    # Sort newest reviews first
+    # Sort newest posts first
     posts.sort(key=lambda item: item["date"], reverse=True)
 
     # Render each post page
@@ -703,7 +730,7 @@ def build():
     if CUSTOM_DOMAIN:
         (OUTPUT_DIR / "CNAME").write_text(f"{CUSTOM_DOMAIN}\n", encoding="utf-8")
 
-    print(f"Successfully built {len(posts)} review(s) into '{OUTPUT_DIR}/'.")
+    print(f"Successfully built {len(posts)} post(s) into '{OUTPUT_DIR}/'.")
 
 
 if __name__ == "__main__":
