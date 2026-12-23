@@ -3,7 +3,7 @@ post_type: review
 post_title: Adidas Adizero EVO SL
 post_subtitle: A Love-Hate Relationship
 tier: A
-date: 2026-12-21
+date: 2026-01-01
 image: images/evosl.webp
 buy_link: https://www.adidas.com/us/adizero-evo-sl-shoes/JP7149.html
 ---

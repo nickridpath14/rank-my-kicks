@@ -3,7 +3,7 @@ post_type: review
 post_title: Under Armour Charged Pursuit 3
 post_subtitle: Unhappy Feet
 tier: F
-date: 2026-12-15
+date: 2025-12-15
 image: images/uapursuit3.webp
 buy_link: https://www.underarmour.com/en-us/p/running/ua_charged_pursuit_3_mens_running_shoes/3024878.html
 ---

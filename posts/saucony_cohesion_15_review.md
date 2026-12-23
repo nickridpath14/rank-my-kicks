@@ -3,7 +3,7 @@ post_type: review
 post_title: Saucony Cohesion 15
 post_subtitle: A Reliable Budget Starter
 tier: C
-date: 2026-12-18
+date: 2025-07-15
 image: images/cohesion15.webp
 buy_link: https://www.amazon.com/dp/B09518TGX9
 ---
