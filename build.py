@@ -63,10 +63,16 @@ def resolve_image_src(image_path: str, prefix: str = "") -> str:
         return image_path
     clean_path = image_path.lstrip("./")
 
-    # Fall back to the placeholder if the referenced local image doesn't exist in images/
+    # Fall back to matching formats (including .avif/.webp) or placeholder if missing
     candidate = Path(clean_path)
     if not candidate.exists():
-        clean_path = DEFAULT_SHOE_IMAGE
+        matched = None
+        for ext in (".avif", ".webp", ".jpg", ".jpeg", ".png"):
+            alt = candidate.with_suffix(ext)
+            if alt.exists():
+                matched = alt
+                break
+        clean_path = matched.as_posix() if matched else DEFAULT_SHOE_IMAGE
 
     # Root-relative paths work reliably on custom domains and nested /posts/ pages
     if CUSTOM_DOMAIN:
@@ -80,8 +86,15 @@ def resolve_og_image(image_path: str) -> str:
     if target.startswith(("http://", "https://")):
         return target
     clean_target = target.lstrip("./")
-    if not Path(clean_target).exists():
-        clean_target = DEFAULT_SHOE_IMAGE
+    candidate = Path(clean_target)
+    if not candidate.exists():
+        matched = None
+        for ext in (".avif", ".webp", ".jpg", ".jpeg", ".png"):
+            alt = candidate.with_suffix(ext)
+            if alt.exists():
+                matched = alt
+                break
+        clean_target = matched.as_posix() if matched else DEFAULT_SHOE_IMAGE
     return f"{SITE_URL.rstrip('/')}/{clean_target}"
 
 
