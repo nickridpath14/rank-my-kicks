@@ -4,7 +4,7 @@ post_title: Saucony Hurricane 25
 post_subtitle: The Perfect Storm
 tier: S
 date: 2026-12-22
-image: images/saucony-hurricane-25.webp
+image: images/hurricane25.webp
 buy_link: https://www.saucony.com/en/hurricane-25/60323M.html
 ---
 

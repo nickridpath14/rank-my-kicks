@@ -1,61 +1,60 @@
-# GitHub Actions workflow to build Rank My Kicks with Python and deploy to GitHub Pages
 name: Build and Deploy Rank My Kicks
 
-# Run automatically on pushes to main, or manually from the Actions tab
 on:
   push:
     branches:
       - main
   workflow_dispatch:
 
-# Permissions required for deploying artifacts to GitHub Pages
+# Grant GitHub Actions permission to publish to GitHub Pages
 permissions:
   contents: read
   pages: write
   id-token: write
 
-# Allow one concurrent Pages deployment without canceling an in-progress deploy
+# Allow one Pages deployment at a time without canceling an active upload
 concurrency:
   group: "pages"
   cancel-in-progress: false
 
 jobs:
-  build-and-deploy:
+  # Job 1: Compile Markdown + local images into ./dist and upload the artifact
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-
     steps:
-      # 1. Check out repository files (posts/, images/, build.py)
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 2. Set up Python 3.12 runner environment
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      # 3. Install Markdown and PyYAML dependencies
       - name: Install Python dependencies
         run: pip install -r requirements.txt
 
-      # 4. Generate static HTML files into ./dist
-      - name: Build static site
+      - name: Build static site into ./dist
         run: python build.py
 
-      # 5. Prepare GitHub Pages configuration
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
-
-      # 6. Upload the compiled ./dist directory as a Pages artifact
-      - name: Upload dist artifact
-        uses: actions/upload-pages-artifact@v3
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
         with:
           path: ./dist
 
-      # 7. Publish the uploaded artifact to live GitHub Pages
+  # Job 2: Wait for build to finish so the "github-pages" artifact is indexed, then deploy
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Wait for GitHub artifact indexing
+        run: sleep 10
+
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

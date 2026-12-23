@@ -1,14 +1,11 @@
 ---
 post_type: review
-shoe_name: Saucony Cohesion 15
-review_title: A Reliable Budget Starter
-brand: Saucony
+post_title: Saucony Cohesion 15
+post_subtitle: A Reliable Budget Starter
 tier: C
 date: 2026-12-18
-image: images/saucony-cohesion-15.webp
+image: images/cohesion15.webp
 buy_link: https://www.amazon.com/dp/B09518TGX9
-affiliate: y
-affiliate_message: As an Amazon Associate, Rank My Kicks earns from qualifying purchases.
 ---
 
 Not every shoe needs a carbon plate or space-age super foam. I picked up my pair of the **Saucony Cohesion 15** on sale for around $50, and it serves a very clear purpose.

@@ -1,14 +1,11 @@
 ---
 post_type: review
-shoe_name: Under Armour Charged Pursuit 3
-review_title: Unhappy Feet
-brand: Under Armour
+post_title: Under Armour Charged Pursuit 3
+post_subtitle: Unhappy Feet
 tier: F
 date: 2026-12-15
-image: images/ua-charged-pursuit-3.webp
+image: images/uapursuit3.webp
 buy_link: https://www.underarmour.com/en-us/p/running/ua_charged_pursuit_3_mens_running_shoes/3024878.html
-affiliate: n
-affiliate_message:
 ---
 
 I spotted the **Under Armour Charged Pursuit 3** at an outlet store where it happened to be the lowest-priced shoe on the wall. That probably should have been a red flag, obstacle or not, I decided to give them a try anyway.

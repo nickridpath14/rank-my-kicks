@@ -1,14 +1,11 @@
 ---
 post_type: review
-shoe_name: Adidas Adizero EVO SL
-review_title: A Love-Hate Relationship
-brand: Adidas
+post_title: Adidas Adizero EVO SL
+post_subtitle: A Love-Hate Relationship
 tier: A
 date: 2026-12-21
-image: images/placeholder-shoe.svg
+image: images/evosl.webp
 buy_link: https://www.adidas.com/us/adizero-evo-sl-shoes/JP7149.html
-affiliate: n
-affiliate_message:
 ---
 
 The **Adidas Adizero EVO SL** started out as a true love-hate relationship. On my first couple of runs, the upper and heel collar dug in badly enough to leave my feet sore—until I swapped out the stock laces and dialed in the lockdown. I haven't had a single issue since.
