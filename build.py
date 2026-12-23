@@ -109,8 +109,16 @@ def parse_markdown_file(filepath: Path) -> dict:
     body_html = md_converter.convert(markdown_body)
 
     # Extract and sanitize fields
-    shoe_name = str(frontmatter.get("shoe_name") or filepath.stem.replace("-", " ").title())
-    review_title = str(frontmatter.get("review_title") or f"{shoe_name} Review")
+    post_title = str(
+        frontmatter.get("post_title")
+        or frontmatter.get("shoe_name")
+        or filepath.stem.replace("-", " ").title()
+    )
+    post_subtitle = str(
+        frontmatter.get("post_subtitle")
+        or frontmatter.get("review_title")
+        or f"{post_title} Review"
+    )
 
     tier_raw = str(frontmatter.get("tier") or "C").upper().strip()
     tier = tier_raw[0] if tier_raw and tier_raw[0] in TIERS else "C"
@@ -140,8 +148,8 @@ def parse_markdown_file(filepath: Path) -> dict:
     elif post_type_raw in ("review", "shoe review", "running shoe review", "shoe"):
         post_type = "review"
     else:
-        # Default to shoe review when shoe_name or tier is explicitly set
-        has_shoe_meta = bool(frontmatter.get("shoe_name") or frontmatter.get("tier"))
+        # Default to shoe review when post_title/shoe_name or tier is explicitly set
+        has_shoe_meta = bool(frontmatter.get("post_title") or frontmatter.get("shoe_name") or frontmatter.get("tier"))
         post_type = "review" if has_shoe_meta else "blog"
 
     image_val = str(frontmatter.get("image") or "").strip()
@@ -151,9 +159,8 @@ def parse_markdown_file(filepath: Path) -> dict:
     return {
         "slug": slugify(str(frontmatter.get("slug") or filepath.stem)),
         "post_type": post_type,
-        "shoe_name": shoe_name,
-        "review_title": review_title,
-        "brand": str(frontmatter.get("brand") or "Unknown Brand"),
+        "post_title": post_title,
+        "post_subtitle": post_subtitle,
         "tier": tier,
         "date": date_str,
         "display_date": display_date,
@@ -373,7 +380,7 @@ def build_index_page(posts: list) -> str:
         img_src = html.escape(resolve_image_src(post["image"], ""))
 
         search_blob = html.escape(
-            f"{post['shoe_name']} {post['review_title']} {post['brand']} {type_info['label']} tier {post['tier']}".lower()
+            f"{post['post_title']} {post['post_subtitle']} {type_info['label']} tier {post['tier']}".lower()
         )
 
         tier_badge_html = (
@@ -381,17 +388,12 @@ def build_index_page(posts: list) -> str:
             if post["post_type"] == "review"
             else ""
         )
-        meta_line = (
-            html.escape(post["brand"])
-            if post["post_type"] == "review"
-            else html.escape(type_info["label"])
-        )
 
         cards_html.append(f"""
         <article class="post-card card-hover group bg-slate-900 border border-slate-800 hover:border-emerald-500/60 rounded-xl overflow-hidden flex flex-col"
                  data-search="{search_blob}" data-tier="{post['tier']}" data-post-type="{post['post_type']}">
             <a href="posts/{post['slug']}.html" class="block relative overflow-hidden bg-slate-800">
-                <img src="{img_src}" alt="{html.escape(post['shoe_name'])}" onerror="this.src='{fallback_img}'"
+                <img src="{img_src}" alt="{html.escape(post['post_title'])}" onerror="this.src='{fallback_img}'"
                      class="w-full h-48 object-cover group-hover:scale-105 transition duration-300">
                 <div class="absolute top-3 left-3 flex items-center gap-2">
                     {tier_badge_html}
@@ -402,14 +404,14 @@ def build_index_page(posts: list) -> str:
             </a>
             <div class="p-5 flex flex-col flex-grow">
                 <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
-                    <span class="text-emerald-400 font-semibold">{meta_line}</span>
+                    <span class="text-emerald-400 font-semibold">{html.escape(type_info['label'])}</span>
                     <span>{html.escape(post['display_date'])}</span>
                 </div>
                 <a href="posts/{post['slug']}.html" class="block">
                     <h2 class="text-xl font-bold text-white group-hover:text-emerald-400 transition leading-snug">
-                        {html.escape(post['shoe_name'])}
+                        {html.escape(post['post_title'])}
                     </h2>
-                    <p class="text-sm font-medium text-slate-300 mt-0.5">{html.escape(post['review_title'])}</p>
+                    <p class="text-sm font-medium text-slate-300 mt-0.5">{html.escape(post['post_subtitle'])}</p>
                 </a>
                 <p class="text-sm text-slate-400 mt-3 line-clamp-3 flex-grow">
                     {html.escape(post['excerpt'])}
@@ -571,7 +573,7 @@ def build_post_page(post: dict) -> str:
     fallback_img = html.escape(resolve_image_src(DEFAULT_SHOE_IMAGE, "../"))
 
     head_html = render_shared_head(
-        title=f"{post['shoe_name']}: {post['review_title']} | {SITE_NAME}",
+        title=f"{post['post_title']}: {post['post_subtitle']} | {SITE_NAME}",
         description=post["excerpt"],
         og_image=post["image"],
         og_url=post_url,
@@ -580,16 +582,11 @@ def build_post_page(post: dict) -> str:
     hero_src = html.escape(resolve_image_src(post["image"], "../"))
     hero_img_html = f"""
         <div class="mb-8 rounded-xl overflow-hidden border border-slate-800 bg-slate-900">
-            <img src="{hero_src}" alt="{html.escape(post['shoe_name'])}" onerror="this.src='{fallback_img}'" class="w-full max-h-[420px] object-cover">
+            <img src="{hero_src}" alt="{html.escape(post['post_title'])}" onerror="this.src='{fallback_img}'" class="w-full max-h-[420px] object-cover">
         </div>"""
 
     tier_badge_html = (
         f'<span class="px-2.5 py-1 rounded-md text-xs font-extrabold tracking-wide {tier_info["badge_class"]}">{tier_info["label"]} — {tier_info["desc"]}</span>'
-        if post["post_type"] == "review"
-        else ""
-    )
-    brand_meta_html = (
-        f'<span class="text-sm text-emerald-400 font-semibold">{html.escape(post["brand"])}</span>'
         if post["post_type"] == "review"
         else ""
     )
@@ -599,7 +596,7 @@ def build_post_page(post: dict) -> str:
         buy_section_html = f"""
         <div class="mt-10 p-6 bg-slate-900 border border-slate-800 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-                <h3 class="text-lg font-bold text-white">Check out the {html.escape(post['shoe_name'])}</h3>
+                <h3 class="text-lg font-bold text-white">Check out the {html.escape(post['post_title'])}</h3>
             </div>
             <a href="{html.escape(post['buy_link'])}" target="_blank" rel="noopener noreferrer"
                class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition flex-shrink-0">
@@ -629,13 +626,12 @@ def build_post_page(post: dict) -> str:
                     {type_info['label']}
                 </span>
                 {tier_badge_html}
-                {brand_meta_html}
                 <span class="text-sm text-slate-500">• {html.escape(post['display_date'])}</span>
             </div>
             <h1 class="text-3xl md:text-5xl font-extrabold text-white tracking-tight leading-tight">
-                {html.escape(post['shoe_name'])}
+                {html.escape(post['post_title'])}
             </h1>
-            <p class="text-xl text-slate-400 mt-2 font-medium">{html.escape(post['review_title'])}</p>
+            <p class="text-xl text-slate-400 mt-2 font-medium">{html.escape(post['post_subtitle'])}</p>
         </header>
 
         {hero_img_html}

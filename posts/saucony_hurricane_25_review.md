@@ -1,14 +1,11 @@
 ---
 post_type: review
-shoe_name: Saucony Hurricane 25
-review_title: The Perfect Storm
-brand: Saucony
+post_title: Saucony Hurricane 25
+post_subtitle: The Perfect Storm
 tier: S
-date: 2026-12-23
+date: 2026-12-22
 image: images/saucony-hurricane-25.webp
 buy_link: https://www.saucony.com/en/hurricane-25/60323M.html
-affiliate: n
-affiliate_message:
 ---
 
 The Hurricane 24 was a staple in my rotation for quite a while, and the **Saucony Hurricane 25** refines that formula nicely. It feels just a little bit less squishy underfoot and has noticeably more bounce back compared to the previous version.
