@@ -1,9 +1,9 @@
 ---
 post_type: blog
-shoe_name: Running 1000 Miles in 2026
-review_title: What I Learned, and What's Next
-date: 2026-12-24
-image: images/shoe-rotation.webp
+post_title: Running 1000 Miles in 2026
+post_subtitle: What I Learned, and What's Next
+date: 2026-12-23
+image: images/1000miles.webp
 ---
 
 I just crossed the 1000 mile mark for 2026 (and tacked on one extra mile just for a victory lap). It didn't feel like some grand cinematic moment. It felt quieter than that. Honest, a little tired, and deeply earned.

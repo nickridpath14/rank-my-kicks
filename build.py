@@ -267,7 +267,7 @@ def render_footer_and_modals(asset_prefix: str = "") -> str:
     return f"""
     <!-- Footer -->
     <footer class="bg-slate-900 border-t border-slate-800 text-slate-500 py-8 text-center text-sm mt-12">
-        <p class="font-medium">Powered by Github and Caffeine.</p>
+        <p class="font-medium">Powered by Github.</p>
     </footer>
 
     <!-- About Modal -->
