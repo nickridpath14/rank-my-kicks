@@ -1,10 +1,8 @@
 ---
+post_type: review
 shoe_name: Saucony Hurricane 25
 review_title: The Perfect Storm
 brand: Saucony
-type: Max-Cushion Stability
-weight: 10.1oz
-drop: 6mm
 tier: S
 date: 2026-12-23
 image: images/saucony-hurricane-25.webp

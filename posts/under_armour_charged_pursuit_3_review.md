@@ -1,10 +1,8 @@
 ---
+post_type: review
 shoe_name: Under Armour Charged Pursuit 3
 review_title: Unhappy Feet
 brand: Under Armour
-type: Budget Daily
-weight: 9.9oz
-drop: 8mm
 tier: F
 date: 2026-12-15
 image: images/ua-charged-pursuit-3.webp

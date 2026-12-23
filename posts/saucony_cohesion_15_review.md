@@ -1,10 +1,8 @@
 ---
+post_type: review
 shoe_name: Saucony Cohesion 15
 review_title: A Reliable Budget Starter
 brand: Saucony
-type: Budget Daily Trainer
-weight: 9.1oz
-drop: 12mm
 tier: C
 date: 2026-12-18
 image: images/saucony-cohesion-15.webp

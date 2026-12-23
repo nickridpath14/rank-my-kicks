@@ -1,10 +1,8 @@
 ---
+post_type: review
 shoe_name: Adidas Adizero EVO SL
 review_title: A Love-Hate Relationship
 brand: Adidas
-type: Tempo / Daily
-weight: 7.9oz
-drop: 6mm
 tier: A
 date: 2026-12-21
 image: images/placeholder-shoe.svg

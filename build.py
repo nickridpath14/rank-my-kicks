@@ -17,10 +17,15 @@ OUTPUT_DIR = Path("dist")
 SITE_NAME = "Rank My Kicks"
 SITE_TAGLINE = "Honest running shoe reviews, performance breakdowns, and S-to-F tier rankings."
 CONTACT_EMAIL = "nick@ridpath.com"
-PROFILE_IMAGE = "images/profile.jpg"
+PROFILE_IMAGE = "images/profile.webp"
 DEFAULT_SHOE_IMAGE = "images/placeholder-shoe.svg"
 CUSTOM_DOMAIN = "rankmykicks.com"
 SITE_URL = f"https://{CUSTOM_DOMAIN}"
+
+POST_TYPES = {
+    "review": {"label": "Shoe Review", "badge_class": "bg-emerald-950/90 text-emerald-300 border border-emerald-700/60"},
+    "blog": {"label": "Blog Post", "badge_class": "bg-sky-950/90 text-sky-300 border border-sky-700/60"},
+}
 
 # Classic S-F Tier color definitions
 TIERS = {
@@ -57,6 +62,15 @@ def resolve_image_src(image_path: str, prefix: str = "") -> str:
     if image_path.startswith(("http://", "https://", "/")):
         return image_path
     clean_path = image_path.lstrip("./")
+
+    # Fall back to the placeholder if the referenced local image doesn't exist in images/
+    candidate = Path(clean_path)
+    if not candidate.exists():
+        clean_path = DEFAULT_SHOE_IMAGE
+
+    # Root-relative paths work reliably on custom domains and nested /posts/ pages
+    if CUSTOM_DOMAIN:
+        return f"/{clean_path}"
     return f"{prefix}{clean_path}"
 
 
@@ -65,7 +79,10 @@ def resolve_og_image(image_path: str) -> str:
     target = image_path if image_path else DEFAULT_SHOE_IMAGE
     if target.startswith(("http://", "https://")):
         return target
-    return f"{SITE_URL.rstrip('/')}/{target.lstrip('./')}"
+    clean_target = target.lstrip("./")
+    if not Path(clean_target).exists():
+        clean_target = DEFAULT_SHOE_IMAGE
+    return f"{SITE_URL.rstrip('/')}/{clean_target}"
 
 
 def parse_markdown_file(filepath: Path) -> dict:
@@ -117,8 +134,15 @@ def parse_markdown_file(filepath: Path) -> dict:
         plain_text = re.sub(r"\s+", " ", plain_text).strip()
         excerpt = (plain_text[:155] + "...") if len(plain_text) > 155 else plain_text
 
-    affiliate_raw = str(frontmatter.get("affiliate") or "n").lower().strip()
-    is_affiliate = affiliate_raw in ("y", "yes", "true", "1")
+    post_type_raw = str(frontmatter.get("post_type") or frontmatter.get("category_tag") or "").lower().strip()
+    if post_type_raw in ("blog", "blog post", "post", "article", "general"):
+        post_type = "blog"
+    elif post_type_raw in ("review", "shoe review", "running shoe review", "shoe"):
+        post_type = "review"
+    else:
+        # Default to shoe review when shoe_name or tier is explicitly set
+        has_shoe_meta = bool(frontmatter.get("shoe_name") or frontmatter.get("tier"))
+        post_type = "review" if has_shoe_meta else "blog"
 
     image_val = str(frontmatter.get("image") or "").strip()
     if not image_val:
@@ -126,19 +150,15 @@ def parse_markdown_file(filepath: Path) -> dict:
 
     return {
         "slug": slugify(str(frontmatter.get("slug") or filepath.stem)),
+        "post_type": post_type,
         "shoe_name": shoe_name,
         "review_title": review_title,
         "brand": str(frontmatter.get("brand") or "Unknown Brand"),
-        "type": str(frontmatter.get("type") or "Daily Trainer"),
-        "weight": str(frontmatter.get("weight") or "N/A"),
-        "drop": str(frontmatter.get("drop") or "N/A"),
         "tier": tier,
         "date": date_str,
         "display_date": display_date,
         "image": image_val,
         "buy_link": str(frontmatter.get("buy_link") or "").strip(),
-        "is_affiliate": is_affiliate,
-        "affiliate_message": str(frontmatter.get("affiliate_message") or "").strip(),
         "excerpt": excerpt,
         "body_html": body_html,
     }
@@ -209,7 +229,6 @@ def render_navbar(home_href: str) -> str:
 
                 <!-- Desktop Navigation -->
                 <div class="hidden md:flex items-center gap-2">
-                    <a href="{home_href}" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-slate-800 transition">Reviews</a>
                     <button type="button" onclick="openAboutModal()" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-slate-800 transition">About</button>
                     <a href="mailto:{CONTACT_EMAIL}" class="px-3 py-2 rounded-md text-sm font-medium bg-emerald-600 hover:bg-emerald-700 transition">Contact</a>
                 </div>
@@ -226,7 +245,6 @@ def render_navbar(home_href: str) -> str:
         <!-- Mobile Dropdown Menu -->
         <div id="mobileMenu" class="hidden md:hidden bg-slate-900 border-t border-slate-800">
             <div class="px-3 pt-2 pb-3 space-y-1">
-                <a href="{home_href}" class="block px-3 py-2 rounded-md text-base font-medium hover:bg-slate-800">Reviews</a>
                 <button type="button" onclick="openAboutModal(); toggleMobileMenu();" class="w-full text-left block px-3 py-2 rounded-md text-base font-medium hover:bg-slate-800">About</button>
                 <a href="mailto:{CONTACT_EMAIL}" class="block px-3 py-2 rounded-md text-base font-medium text-emerald-400 hover:bg-slate-800">Contact</a>
             </div>
@@ -345,31 +363,46 @@ def render_footer_and_modals(asset_prefix: str = "") -> str:
 # PAGE BUILDERS
 # ==============================================================================
 def build_index_page(posts: list) -> str:
-    """Generate the main blog index page with search bar and S-F tier filter pills."""
+    """Generate the main blog index page with search bar, post-type tags, and S-F tier filter pills."""
     fallback_img = html.escape(resolve_image_src(DEFAULT_SHOE_IMAGE, ""))
     cards_html = []
 
     for post in posts:
         tier_info = TIERS.get(post["tier"], DEFAULT_TIER)
+        type_info = POST_TYPES.get(post["post_type"], POST_TYPES["review"])
         img_src = html.escape(resolve_image_src(post["image"], ""))
 
         search_blob = html.escape(
-            f"{post['shoe_name']} {post['review_title']} {post['brand']} {post['type']} tier {post['tier']}".lower()
+            f"{post['shoe_name']} {post['review_title']} {post['brand']} {type_info['label']} tier {post['tier']}".lower()
+        )
+
+        tier_badge_html = (
+            f'<span class="px-2.5 py-1 rounded-md text-xs font-extrabold tracking-wide shadow {tier_info["badge_class"]}">{tier_info["label"]}</span>'
+            if post["post_type"] == "review"
+            else ""
+        )
+        meta_line = (
+            html.escape(post["brand"])
+            if post["post_type"] == "review"
+            else html.escape(type_info["label"])
         )
 
         cards_html.append(f"""
         <article class="post-card card-hover group bg-slate-900 border border-slate-800 hover:border-emerald-500/60 rounded-xl overflow-hidden flex flex-col"
-                 data-search="{search_blob}" data-tier="{post['tier']}">
+                 data-search="{search_blob}" data-tier="{post['tier']}" data-post-type="{post['post_type']}">
             <a href="posts/{post['slug']}.html" class="block relative overflow-hidden bg-slate-800">
                 <img src="{img_src}" alt="{html.escape(post['shoe_name'])}" onerror="this.src='{fallback_img}'"
                      class="w-full h-48 object-cover group-hover:scale-105 transition duration-300">
-                <span class="absolute top-3 left-3 px-2.5 py-1 rounded-md text-xs font-extrabold tracking-wide shadow {tier_info['badge_class']}">
-                    {tier_info['label']}
-                </span>
+                <div class="absolute top-3 left-3 flex items-center gap-2">
+                    {tier_badge_html}
+                    <span class="px-2.5 py-1 rounded-md text-xs font-semibold shadow backdrop-blur {type_info['badge_class']}">
+                        {type_info['label']}
+                    </span>
+                </div>
             </a>
             <div class="p-5 flex flex-col flex-grow">
                 <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
-                    <span class="text-emerald-400 font-semibold">{html.escape(post['brand'])} • {html.escape(post['type'])}</span>
+                    <span class="text-emerald-400 font-semibold">{meta_line}</span>
                     <span>{html.escape(post['display_date'])}</span>
                 </div>
                 <a href="posts/{post['slug']}.html" class="block">
@@ -381,24 +414,26 @@ def build_index_page(posts: list) -> str:
                 <p class="text-sm text-slate-400 mt-3 line-clamp-3 flex-grow">
                     {html.escape(post['excerpt'])}
                 </p>
-                <div class="mt-4 pt-4 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
-                    <div class="flex gap-3">
-                        <span><strong class="text-slate-200">{html.escape(post['weight'])}</strong> wt</span>
-                        <span><strong class="text-slate-200">{html.escape(post['drop'])}</strong> drop</span>
-                    </div>
+                <div class="mt-4 pt-4 border-t border-slate-800 flex items-center justify-end text-xs text-slate-400">
                     <a href="posts/{post['slug']}.html" class="text-emerald-400 font-semibold hover:text-emerald-300 inline-flex items-center gap-1">
-                        Read Review <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                        Read More <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
                     </a>
                 </div>
             </div>
         </article>""")
 
+    type_buttons = [
+        '<button type="button" data-type-filter="ALL" class="type-filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-600 text-white transition">All Posts</button>',
+        '<button type="button" data-type-filter="review" class="type-filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 border border-slate-700 transition">Shoe Review</button>',
+        '<button type="button" data-type-filter="blog" class="type-filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 border border-slate-700 transition">Blog Post</button>',
+    ]
+
     tier_buttons = [
-        '<button type="button" data-filter="ALL" class="tier-filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-600 text-white transition">All Tiers</button>'
+        '<button type="button" data-filter="ALL" class="tier-filter-btn px-3 py-1 rounded-full text-xs font-bold bg-slate-700 text-white border border-slate-600 transition">All Tiers</button>'
     ]
     for tier_key in TIERS:
         tier_buttons.append(
-            f'<button type="button" data-filter="{tier_key}" class="tier-filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 border border-slate-700 transition">{tier_key} Tier</button>'
+            f'<button type="button" data-filter="{tier_key}" class="tier-filter-btn px-3 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 border border-slate-700 transition">{tier_key} Tier</button>'
         )
 
     head_html = render_shared_head(
@@ -427,12 +462,17 @@ def build_index_page(posts: list) -> str:
                     type="text"
                     id="searchInput"
                     class="block w-full pl-11 pr-4 py-3 border border-slate-700 rounded-full bg-slate-800 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition text-sm"
-                    placeholder="Search by shoe, brand, or type (e.g. Saucony, Stability, Racer)..."
+                    placeholder="Search by shoe, brand, or topic..."
                 >
             </div>
 
+            <!-- Post Type Filter Pills -->
+            <div class="flex flex-wrap justify-center gap-2 pt-2" id="typeFilters">
+                {"".join(type_buttons)}
+            </div>
+
             <!-- Tier Filter Pills -->
-            <div class="flex flex-wrap justify-center gap-2 pt-2" id="tierFilters">
+            <div class="flex flex-wrap justify-center gap-2" id="tierFilters">
                 {"".join(tier_buttons)}
             </div>
             <p id="resultCount" class="text-xs text-slate-500 h-4"></p>
@@ -447,8 +487,8 @@ def build_index_page(posts: list) -> str:
 
         <div id="noResults" class="hidden flex-col items-center justify-center py-20 text-center">
             <i data-lucide="ghost" class="h-14 w-14 text-slate-600 mb-3"></i>
-            <h3 class="text-lg font-semibold text-white">No matching reviews found</h3>
-            <p class="text-sm text-slate-500 mt-1">Try adjusting your search or selecting a different tier.</p>
+            <h3 class="text-lg font-semibold text-white">No matching posts found</h3>
+            <p class="text-sm text-slate-500 mt-1">Try adjusting your search or filter selections.</p>
         </div>
     </main>
 
@@ -457,9 +497,11 @@ def build_index_page(posts: list) -> str:
     <script>
         const searchInput = document.getElementById('searchInput');
         const cards = Array.from(document.querySelectorAll('.post-card'));
-        const filterBtns = Array.from(document.querySelectorAll('.tier-filter-btn'));
+        const typeFilterBtns = Array.from(document.querySelectorAll('.type-filter-btn'));
+        const tierFilterBtns = Array.from(document.querySelectorAll('.tier-filter-btn'));
         const noResults = document.getElementById('noResults');
         const resultCount = document.getElementById('resultCount');
+        let activeType = 'ALL';
         let activeTier = 'ALL';
 
         function applyFilters() {{
@@ -468,9 +510,10 @@ def build_index_page(posts: list) -> str:
 
             cards.forEach(card => {{
                 const matchesSearch = !query || card.dataset.search.includes(query);
-                const matchesTier = activeTier === 'ALL' || card.dataset.tier === activeTier;
+                const matchesType = activeType === 'ALL' || card.dataset.postType === activeType;
+                const matchesTier = activeTier === 'ALL' || (card.dataset.postType === 'review' && card.dataset.tier === activeTier);
 
-                if (matchesSearch && matchesTier) {{
+                if (matchesSearch && matchesType && matchesTier) {{
                     card.classList.remove('hidden');
                     visibleCount++;
                 }} else {{
@@ -481,8 +524,8 @@ def build_index_page(posts: list) -> str:
             noResults.classList.toggle('hidden', visibleCount > 0);
             noResults.classList.toggle('flex', visibleCount === 0);
 
-            if (query || activeTier !== 'ALL') {{
-                resultCount.textContent = `Showing ${{visibleCount}} of ${{cards.length}} reviews`;
+            if (query || activeType !== 'ALL' || activeTier !== 'ALL') {{
+                resultCount.textContent = `Showing ${{visibleCount}} of ${{cards.length}} posts`;
             }} else {{
                 resultCount.textContent = '';
             }}
@@ -490,15 +533,28 @@ def build_index_page(posts: list) -> str:
 
         searchInput.addEventListener('input', applyFilters);
 
-        filterBtns.forEach(btn => {{
+        typeFilterBtns.forEach(btn => {{
             btn.addEventListener('click', () => {{
-                activeTier = btn.dataset.filter;
-                filterBtns.forEach(b => {{
+                activeType = btn.dataset.typeFilter;
+                typeFilterBtns.forEach(b => {{
                     b.classList.remove('bg-emerald-600', 'text-white');
                     b.classList.add('bg-slate-800', 'text-slate-300', 'border', 'border-slate-700');
                 }});
                 btn.classList.remove('bg-slate-800', 'text-slate-300', 'border', 'border-slate-700');
                 btn.classList.add('bg-emerald-600', 'text-white');
+                applyFilters();
+            }});
+        }});
+
+        tierFilterBtns.forEach(btn => {{
+            btn.addEventListener('click', () => {{
+                activeTier = btn.dataset.filter;
+                tierFilterBtns.forEach(b => {{
+                    b.classList.remove('bg-slate-700', 'text-white', 'border-slate-600');
+                    b.classList.add('bg-slate-800', 'text-slate-300', 'border-slate-700');
+                }});
+                btn.classList.remove('bg-slate-800', 'text-slate-300', 'border-slate-700');
+                btn.classList.add('bg-slate-700', 'text-white', 'border-slate-600');
                 applyFilters();
             }});
         }});
@@ -508,13 +564,14 @@ def build_index_page(posts: list) -> str:
 
 
 def build_post_page(post: dict) -> str:
-    """Generate a dedicated static HTML page for an individual running shoe review."""
+    """Generate a dedicated static HTML page for an individual running shoe review or blog post."""
     tier_info = TIERS.get(post["tier"], DEFAULT_TIER)
+    type_info = POST_TYPES.get(post["post_type"], POST_TYPES["review"])
     post_url = f"{SITE_URL.rstrip('/')}/posts/{post['slug']}.html"
     fallback_img = html.escape(resolve_image_src(DEFAULT_SHOE_IMAGE, "../"))
 
     head_html = render_shared_head(
-        title=f"{post['shoe_name']} Review: {post['review_title']} | {SITE_NAME}",
+        title=f"{post['shoe_name']}: {post['review_title']} | {SITE_NAME}",
         description=post["excerpt"],
         og_image=post["image"],
         og_url=post_url,
@@ -526,18 +583,23 @@ def build_post_page(post: dict) -> str:
             <img src="{hero_src}" alt="{html.escape(post['shoe_name'])}" onerror="this.src='{fallback_img}'" class="w-full max-h-[420px] object-cover">
         </div>"""
 
+    tier_badge_html = (
+        f'<span class="px-2.5 py-1 rounded-md text-xs font-extrabold tracking-wide {tier_info["badge_class"]}">{tier_info["label"]} — {tier_info["desc"]}</span>'
+        if post["post_type"] == "review"
+        else ""
+    )
+    brand_meta_html = (
+        f'<span class="text-sm text-emerald-400 font-semibold">{html.escape(post["brand"])}</span>'
+        if post["post_type"] == "review"
+        else ""
+    )
+
     buy_section_html = ""
     if post["buy_link"]:
-        affiliate_note = (
-            f'<p class="text-xs text-slate-400 italic mt-1">{html.escape(post["affiliate_message"])}</p>'
-            if post["is_affiliate"] and post["affiliate_message"]
-            else ""
-        )
         buy_section_html = f"""
         <div class="mt-10 p-6 bg-slate-900 border border-slate-800 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
                 <h3 class="text-lg font-bold text-white">Check out the {html.escape(post['shoe_name'])}</h3>
-                {affiliate_note}
             </div>
             <a href="{html.escape(post['buy_link'])}" target="_blank" rel="noopener noreferrer"
                class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition flex-shrink-0">
@@ -553,42 +615,27 @@ def build_post_page(post: dict) -> str:
         <!-- Back Button & Copy Share Link -->
         <div class="flex items-center justify-between mb-6">
             <a href="../index.html" class="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-emerald-400 transition">
-                <i data-lucide="arrow-left" class="w-4 h-4"></i> Back to All Reviews
+                <i data-lucide="arrow-left" class="w-4 h-4"></i> Back to All Posts
             </a>
             <button type="button" onclick="copyCurrentUrl()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs font-medium text-slate-300 hover:text-white hover:border-slate-700 transition">
-                <i data-lucide="share-2" class="w-3.5 h-3.5"></i> Share Review
+                <i data-lucide="share-2" class="w-3.5 h-3.5"></i> Share Post
             </button>
         </div>
 
-        <!-- Review Header -->
+        <!-- Review / Post Header -->
         <header class="mb-8">
             <div class="flex flex-wrap items-center gap-3 mb-3">
-                <span class="px-2.5 py-1 rounded-md text-xs font-extrabold tracking-wide {tier_info['badge_class']}">
-                    {tier_info['label']} — {tier_info['desc']}
+                <span class="px-2.5 py-1 rounded-md text-xs font-semibold {type_info['badge_class']}">
+                    {type_info['label']}
                 </span>
-                <span class="text-sm text-emerald-400 font-semibold">{html.escape(post['brand'])} • {html.escape(post['type'])}</span>
+                {tier_badge_html}
+                {brand_meta_html}
                 <span class="text-sm text-slate-500">• {html.escape(post['display_date'])}</span>
             </div>
             <h1 class="text-3xl md:text-5xl font-extrabold text-white tracking-tight leading-tight">
                 {html.escape(post['shoe_name'])}
             </h1>
             <p class="text-xl text-slate-400 mt-2 font-medium">{html.escape(post['review_title'])}</p>
-
-            <!-- Shoe Specs Grid -->
-            <div class="grid grid-cols-3 gap-3 mt-6">
-                <div class="bg-slate-900 border border-slate-800 rounded-lg p-3 text-center">
-                    <span class="block text-xs text-slate-500 uppercase tracking-wider">Weight</span>
-                    <span class="block text-base font-bold text-white mt-0.5">{html.escape(post['weight'])}</span>
-                </div>
-                <div class="bg-slate-900 border border-slate-800 rounded-lg p-3 text-center">
-                    <span class="block text-xs text-slate-500 uppercase tracking-wider">Heel Drop</span>
-                    <span class="block text-base font-bold text-white mt-0.5">{html.escape(post['drop'])}</span>
-                </div>
-                <div class="bg-slate-900 border border-slate-800 rounded-lg p-3 text-center">
-                    <span class="block text-xs text-slate-500 uppercase tracking-wider">Category</span>
-                    <span class="block text-base font-bold text-white mt-0.5">{html.escape(post['type'])}</span>
-                </div>
-            </div>
         </header>
 
         {hero_img_html}
